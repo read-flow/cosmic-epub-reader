@@ -1,0 +1,8 @@
+# Feature catalogue for the standalone EPUB reader. The entry moved from the Read Flow
+# repository's FEATURES.toml. The consistency check and BDD scenarios for this
+# repository are not set up yet.
+
+[[feature]]
+id = "reading.standalone_epub"
+description = "Open a local EPUB in the standalone COSMIC reader and restore its reading position"
+surfaces = ["cosmic"]
