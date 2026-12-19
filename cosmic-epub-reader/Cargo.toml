@@ -4,16 +4,16 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
-repository = "https://github.com/read-flow/read-flow"
+repository = "https://github.com/read-flow/cosmic-epub-reader"
 
 [dependencies]
 cosmic-epub = { path = "../cosmic-epub" }
-cosmic-reader-layout = { path = "../cosmic-reader-layout" }
+cosmic-reader-layout.workspace = true
 i18n-embed = { workspace = true, features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl.workspace = true
 libcosmic = { workspace = true, features = ["about", "wgpu"] }
 open.workspace = true
-cosmic-reader-widgets = { path = "../cosmic-reader-widgets" }
+cosmic-reader-widgets.workspace = true
 rfd.workspace = true
 rust-embed.workspace = true
 sha2.workspace = true
@@ -22,5 +22,5 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["std", "fmt", "json", "env-filter", "ansi"] }
 
 [dev-dependencies]
-read-flow-fixtures = { path = "../features/fixtures" }
+epub-fixtures = { path = "../epub-fixtures" }
 tempfile.workspace = true
