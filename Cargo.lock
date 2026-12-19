@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-epub"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cosmic-reader-layout",
  "epub",
@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-epub-reader"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cosmic-epub",
  "cosmic-reader-layout",
@@ -1468,7 +1468,7 @@ dependencies = [
 
 [[package]]
 name = "epub"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "assert4rs",
  "base64 0.23.1",
@@ -1483,7 +1483,7 @@ dependencies = [
 
 [[package]]
 name = "epub-fixtures"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "zip",
 ]
