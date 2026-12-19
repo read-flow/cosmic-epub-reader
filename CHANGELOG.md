@@ -11,11 +11,18 @@ All notable changes to this repository are documented here. Format follows
 
 ### Fixed
 
+## [0.1.1] - 2026-12-19
+
+### Changed
+
+- Carry read-flow's `fl!` macro placement fix. Pin the reader kit to `v0.1.1`.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
 
 - `epub`, `cosmic-epub`, `cosmic-epub-reader` and `epub-fixtures`, split out of the Read Flow repository.
 
-[Unreleased]: https://github.com/read-flow/cosmic-epub-reader/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/read-flow/cosmic-epub-reader/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/read-flow/cosmic-epub-reader/releases/tag/v0.1.1
 [0.1.0]: https://github.com/read-flow/cosmic-epub-reader/releases/tag/v0.1.0

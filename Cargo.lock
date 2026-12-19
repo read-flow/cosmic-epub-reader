@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-epub"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cosmic-reader-layout",
  "epub",
@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-epub-reader"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cosmic-epub",
  "cosmic-reader-layout",
@@ -1028,8 +1028,8 @@ dependencies = [
 
 [[package]]
 name = "cosmic-reader-layout"
-version = "0.1.0"
-source = "git+https://github.com/read-flow/cosmic-reader-kit?tag=v0.1.0#fe12203ecbf66f5445faf086c620556e61ccfb2d"
+version = "0.1.1"
+source = "git+https://github.com/read-flow/cosmic-reader-kit?tag=v0.1.1#1e4ec47ad1ce961b69835ae9414ecda1568a79a9"
 dependencies = [
  "base64 0.23.1",
  "cosmic-text",
@@ -1044,8 +1044,8 @@ dependencies = [
 
 [[package]]
 name = "cosmic-reader-widgets"
-version = "0.1.0"
-source = "git+https://github.com/read-flow/cosmic-reader-kit?tag=v0.1.0#fe12203ecbf66f5445faf086c620556e61ccfb2d"
+version = "0.1.1"
+source = "git+https://github.com/read-flow/cosmic-reader-kit?tag=v0.1.1#1e4ec47ad1ce961b69835ae9414ecda1568a79a9"
 dependencies = [
  "libcosmic",
 ]
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "epub"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "assert4rs",
  "base64 0.23.1",
@@ -1482,7 +1482,7 @@ dependencies = [
 
 [[package]]
 name = "epub-fixtures"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "zip",
 ]
