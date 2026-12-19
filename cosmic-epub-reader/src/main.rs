@@ -714,7 +714,7 @@ mod tests {
             Config::with_custom_path(App::APP_ID, 1, state.path().into())
                 .expect("isolated test configuration")
         };
-        let path = read_flow_fixtures::showcase_epub();
+        let path = epub_fixtures::showcase_epub();
         let other = Path::new("other.epub");
         let mut reader = Reader::open(path, None).expect("open fixture");
         let initial = reader.position().unwrap();

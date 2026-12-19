@@ -370,7 +370,7 @@ mod tests {
     use super::*;
 
     fn showcase() -> &'static Path {
-        read_flow_fixtures::showcase_epub()
+        epub_fixtures::showcase_epub()
     }
 
     /// The showcase, opened at its contents entry `label`.

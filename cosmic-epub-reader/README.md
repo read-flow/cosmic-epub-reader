@@ -37,7 +37,7 @@ Run from the workspace root on a COSMIC Desktop system.
 
 ```sh
 cargo build --locked --release -p cosmic-epub-reader
-sh epub-reader/install-local.sh
+sh cosmic-epub-reader/install-local.sh
 ```
 
 The installer puts the binary in `$XDG_BIN_HOME` or `~/.local/bin`. It

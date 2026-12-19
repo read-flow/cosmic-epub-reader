@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn showcase_declares_metadata_navigation_and_cover() {
-        let doc = EpubDocument::open(read_flow_fixtures::showcase_epub()).unwrap();
+        let doc = EpubDocument::open(epub_fixtures::showcase_epub()).unwrap();
 
         let metadata = doc.metadata();
         assert_eq!(metadata.title.as_deref(), Some("Read Flow EPUB Showcase"));

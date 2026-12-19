@@ -459,7 +459,7 @@ mod tests {
 
     fn showcase() -> Vec<EpubChapter> {
         let (_, chapters, _) =
-            load_epub_chapters(read_flow_fixtures::showcase_epub()).expect("load the showcase");
+            load_epub_chapters(epub_fixtures::showcase_epub()).expect("load the showcase");
         chapters
     }
 

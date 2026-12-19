@@ -1,4 +1,4 @@
-//! Test fixtures shared by the workspace's crates.
+//! Test fixtures for the EPUB crates.
 //!
 //! `showcase/` holds the unzipped source of the showcase EPUB: one book with
 //! every EPUB feature the readers support, each chapter describing what it
