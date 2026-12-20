@@ -35,3 +35,6 @@ start-adjust-title = Adjust the view
 start-adjust-body = Change the text size with the + and − buttons in the header bar. Choose one or two pages in the spread menu.
 start-contents-title = Find your place
 start-contents-body = Show the contents from the header bar to jump between chapters. Your reading position is saved for every book.
+view-settings = View settings
+display = Display
+page-layout = Page layout

@@ -35,3 +35,6 @@ start-adjust-title = Adapter l’affichage
 start-adjust-body = Modifiez la taille du texte avec les boutons + et − de la barre d’en-tête. Choisissez une ou deux pages dans le menu de disposition.
 start-contents-title = Retrouver sa place
 start-contents-body = Affichez la table des matières depuis la barre d’en-tête pour passer d’un chapitre à l’autre. Votre position de lecture est enregistrée pour chaque livre.
+view-settings = Réglages d’affichage
+display = Affichage
+page-layout = Disposition des pages

@@ -35,3 +35,6 @@ start-adjust-title = De weergave aanpassen
 start-adjust-body = Pas de tekstgrootte aan met de knoppen + en − in de kopbalk. Kies één of twee pagina’s in het weergavemenu.
 start-contents-title = Je plek terugvinden
 start-contents-body = Toon de inhoudsopgave in de kopbalk om naar hoofdstukken te springen. Je leespositie wordt voor elk boek opgeslagen.
+view-settings = Weergave-instellingen
+display = Weergave
+page-layout = Paginaindeling

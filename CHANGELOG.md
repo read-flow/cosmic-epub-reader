@@ -5,6 +5,10 @@ All notable changes to this repository are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The text size buttons in the header bar are icons. The page layout moved from the header bar to a View settings pane, opened from the header bar or the View menu.
+
 ### Added
 
 - Landing page with a short introduction, a drop target and a first-steps guide, shown whenever no book is open.

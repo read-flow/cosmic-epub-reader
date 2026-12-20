@@ -59,16 +59,25 @@ enum Message {
     Spread(DualPageMode),
     ToggleContents,
     ToggleContentsBranch(usize),
-    ToggleAbout,
+    ToggleContext(ContextPage),
     LaunchUrl(String),
     SelectContents(usize),
     CloseImage,
+}
+
+/// The context drawer page currently shown.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum ContextPage {
+    #[default]
+    About,
+    ViewSettings,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum MenuAction {
     Open,
     Contents,
+    ViewSettings,
     About,
 }
 
@@ -79,7 +88,8 @@ impl menu::action::MenuAction for MenuAction {
         match self {
             Self::Open => Message::OpenFile,
             Self::Contents => Message::ToggleContents,
-            Self::About => Message::ToggleAbout,
+            Self::ViewSettings => Message::ToggleContext(ContextPage::ViewSettings),
+            Self::About => Message::ToggleContext(ContextPage::About),
         }
     }
 }
@@ -95,6 +105,7 @@ struct App {
     collapsed_contents: HashSet<usize>,
     selected_contents: Option<usize>,
     about: About,
+    context_page: ContextPage,
     key_binds: HashMap<menu::KeyBind, MenuAction>,
     image: Option<BookImage>,
     error: Option<String>,
@@ -185,6 +196,7 @@ impl Application for App {
                 .version(env!("CARGO_PKG_VERSION"))
                 .links([(fl!("about-repository"), env!("CARGO_PKG_REPOSITORY"))])
                 .license(env!("CARGO_PKG_LICENSE")),
+            context_page: ContextPage::default(),
             image: None,
             error: None,
             recent: Config::new_state(App::APP_ID, 1)
@@ -200,22 +212,30 @@ impl Application for App {
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
-        let view = if self
+        let mut view = Vec::new();
+        if self
             .reader
             .as_ref()
             .is_some_and(|reader| !reader.toc().is_empty())
         {
-            vec![
-                menu::Item::Button(fl!("menu-contents"), None, MenuAction::Contents),
-                menu::Item::Button(fl!("menu-about"), None, MenuAction::About),
-            ]
-        } else {
-            vec![menu::Item::Button(
-                fl!("menu-about"),
+            view.push(menu::Item::Button(
+                fl!("menu-contents"),
                 None,
-                MenuAction::About,
-            )]
-        };
+                MenuAction::Contents,
+            ));
+        }
+        if self.reader.is_some() {
+            view.push(menu::Item::Button(
+                fl!("view-settings"),
+                None,
+                MenuAction::ViewSettings,
+            ));
+        }
+        view.push(menu::Item::Button(
+            fl!("menu-about"),
+            None,
+            MenuAction::About,
+        ));
         let menus = menu::bar(vec![
             menu::Tree::with_children(
                 Element::from(menu::root(fl!("menu-file"))),
@@ -305,13 +325,21 @@ impl Application for App {
     }
 
     fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        self.core.window.show_context.then(|| {
-            context_drawer::about(
-                &self.about,
-                |url| Message::LaunchUrl(url.to_owned()),
-                Message::ToggleAbout,
-            )
-        })
+        self.core
+            .window
+            .show_context
+            .then(|| match self.context_page {
+                ContextPage::About => context_drawer::about(
+                    &self.about,
+                    |url| Message::LaunchUrl(url.to_owned()),
+                    Message::ToggleContext(ContextPage::About),
+                ),
+                ContextPage::ViewSettings => context_drawer::context_drawer(
+                    self.view_settings(),
+                    Message::ToggleContext(ContextPage::ViewSettings),
+                )
+                .title(fl!("view-settings")),
+            })
     }
 
     fn header_center(&self) -> Vec<Element<'_, Message>> {
@@ -331,34 +359,19 @@ impl Application for App {
             return Vec::new();
         };
         let size = reader.font_size();
-        let spread = reader.spread();
         vec![
-            widget::button::standard("−")
+            widget::button::icon(widget::icon::from_name("zoom-out-symbolic").size(16))
                 .tooltip(fl!("decrease-text-size"))
                 .on_press_maybe((size > 12.0).then_some(Message::TextSize(size - 1.0)))
                 .into(),
-            widget::button::standard("+")
+            widget::button::icon(widget::icon::from_name("zoom-in-symbolic").size(16))
                 .tooltip(fl!("increase-text-size"))
                 .on_press_maybe((size < 24.0).then_some(Message::TextSize(size + 1.0)))
                 .into(),
-            widget::dropdown(
-                vec![
-                    fl!("spread-single"),
-                    fl!("spread-two-pages"),
-                    fl!("spread-automatic"),
-                ],
-                Some(match spread {
-                    DualPageMode::Off => 0,
-                    DualPageMode::On => 1,
-                    DualPageMode::Auto => 2,
-                }),
-                |index| {
-                    Message::Spread(
-                        [DualPageMode::Off, DualPageMode::On, DualPageMode::Auto][index],
-                    )
-                },
-            )
-            .into(),
+            widget::button::icon(widget::icon::from_name("open-menu-symbolic").size(16))
+                .tooltip(fl!("view-settings"))
+                .on_press(Message::ToggleContext(ContextPage::ViewSettings))
+                .into(),
         ]
     }
 
@@ -514,9 +527,14 @@ impl Application for App {
                     self.collapsed_contents.insert(index);
                 }
             }
-            Message::ToggleAbout => {
+            Message::ToggleContext(page) => {
                 self.show_condensed_contents = false;
-                self.set_show_context(!self.core.window.show_context);
+                if self.context_page == page {
+                    self.set_show_context(!self.core.window.show_context);
+                } else {
+                    self.context_page = page;
+                    self.set_show_context(true);
+                }
             }
             Message::LaunchUrl(url) => {
                 if let Err(error) = open::that_detached(&url) {
@@ -570,6 +588,24 @@ impl Application for App {
 }
 
 impl App {
+    fn view_settings(&self) -> Element<'_, Message> {
+        let Some(reader) = self.reader.as_ref() else {
+            return widget::Space::new().into();
+        };
+        let section = widget::settings::section().title(fl!("display")).add(
+            widget::settings::item::builder(fl!("page-layout")).control(widget::dropdown(
+                vec![
+                    fl!("spread-single"),
+                    fl!("spread-two-pages"),
+                    fl!("spread-automatic"),
+                ],
+                Some(spread_index(reader.spread())),
+                |index| Message::Spread(spread_from_index(index)),
+            )),
+        );
+        widget::settings::view_column(vec![section.into()]).into()
+    }
+
     fn turn_page(&mut self, forward: bool) {
         if self.image.is_none()
             && let Some(reader) = &mut self.reader
@@ -664,6 +700,23 @@ fn collapsed_branches(depths: impl Iterator<Item = usize> + Clone) -> HashSet<us
         .collect()
 }
 
+/// Position of a page layout in the layout menu: single, two pages, automatic.
+fn spread_index(spread: DualPageMode) -> usize {
+    match spread {
+        DualPageMode::Off => 0,
+        DualPageMode::On => 1,
+        DualPageMode::Auto => 2,
+    }
+}
+
+fn spread_from_index(index: usize) -> DualPageMode {
+    match index {
+        1 => DualPageMode::On,
+        2 => DualPageMode::Auto,
+        _ => DualPageMode::Off,
+    }
+}
+
 fn save_recent(books: &[RecentBook]) {
     if let Err(error) =
         Config::new_state(App::APP_ID, 1).and_then(|config| recent::save(&config, books))
@@ -709,7 +762,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
+
+    #[rstest]
+    #[case::single(DualPageMode::Off, 0)]
+    #[case::two_pages(DualPageMode::On, 1)]
+    #[case::automatic(DualPageMode::Auto, 2)]
+    fn page_layout_menu_positions_round_trip(#[case] spread: DualPageMode, #[case] index: usize) {
+        assert_eq!(spread_index(spread), index);
+        assert_eq!(spread_from_index(index), spread);
+    }
 
     #[test]
     fn only_expandable_contents_entries_start_collapsed() {
