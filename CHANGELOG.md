@@ -7,6 +7,8 @@ All notable changes to this repository are documented here. Format follows
 
 ### Changed
 
+- Pin the reader kit to `v0.1.4`.
+- Update all dependencies to their latest versions, including libcosmic.
 - The text size buttons in the header bar are icons. The page layout moved from the header bar to a View settings pane, opened from the header bar or the View menu.
 
 ### Added

@@ -15,7 +15,6 @@ use cosmic::ApplicationExt;
 use cosmic::Element;
 use cosmic::Task;
 use cosmic::app::Core;
-use cosmic::app::context_drawer;
 use cosmic::cosmic_config::Config;
 use cosmic::cosmic_config::ConfigGet;
 use cosmic::cosmic_config::ConfigSet;
@@ -280,66 +279,26 @@ impl Application for App {
         controls
     }
 
-    fn nav_bar(&self) -> Option<Element<'_, Action<Message>>> {
-        let condensed = self.core.is_condensed();
-        let visible = if condensed {
-            self.show_condensed_contents
-        } else {
-            self.show_contents
-        };
-        let reader = self
-            .reader
-            .as_ref()
-            .filter(|reader| visible && !reader.toc().is_empty() && self.image.is_none())?;
-        let toc = reader.toc();
-        let entries: Vec<_> = toc
-            .iter()
-            .map(|entry| (entry.depth, entry.label.as_str()))
-            .collect();
-        let chapter_href = reader.chapter_href()?;
-        let same_chapter = |index: usize| toc[index].href.split('#').next() == Some(chapter_href);
-        let active = self
-            .selected_contents
-            .filter(|&index| same_chapter(index))
-            .or_else(|| (0..toc.len()).find(|&index| same_chapter(index)));
-        let items = nav_items_from_depths(
-            &entries,
-            &self.collapsed_contents,
-            active,
-            Message::SelectContents,
-            Message::ToggleContentsBranch,
-        );
-        let tree = items
-            .into_iter()
-            .fold(NavTree::new().without_icon_placeholders(), NavTree::push);
-        Some(
-            widget::container(tree.view_with_spacing(0, 16.0).map(Action::App))
-                .width(if condensed {
-                    Length::Fill
-                } else {
-                    Length::Fixed(280.0)
-                })
-                .height(Length::Fill)
-                .into(),
-        )
+    fn nav_bar(&self) -> Element<'_, Action<Message>> {
+        self.contents_sidebar()
+            .unwrap_or_else(|| widget::space().into())
     }
 
-    fn context_drawer(&self) -> Option<context_drawer::ContextDrawer<'_, Message>> {
-        self.core
-            .window
-            .show_context
-            .then(|| match self.context_page {
-                ContextPage::About => context_drawer::about(
-                    &self.about,
-                    |url| Message::LaunchUrl(url.to_owned()),
-                    Message::ToggleContext(ContextPage::About),
-                ),
-                ContextPage::ViewSettings => context_drawer::context_drawer(
-                    self.view_settings(),
-                    Message::ToggleContext(ContextPage::ViewSettings),
-                )
-                .title(fl!("view-settings")),
-            })
+    fn context_drawer(&self) -> widget::ContextDrawer<'_, Message> {
+        if !self.core.show_context() {
+            return widget::context_drawer_disabled();
+        }
+        match self.context_page {
+            ContextPage::About => widget::context_drawer(
+                widget::about(&self.about, |url| Message::LaunchUrl(url.to_owned())),
+                Message::ToggleContext(ContextPage::About),
+            ),
+            ContextPage::ViewSettings => widget::context_drawer(
+                self.view_settings(),
+                Message::ToggleContext(ContextPage::ViewSettings),
+            )
+            .title(fl!("view-settings")),
+        }
     }
 
     fn header_center(&self) -> Vec<Element<'_, Message>> {
@@ -530,7 +489,7 @@ impl Application for App {
             Message::ToggleContext(page) => {
                 self.show_condensed_contents = false;
                 if self.context_page == page {
-                    self.set_show_context(!self.core.window.show_context);
+                    self.set_show_context(!self.core.show_context());
                 } else {
                     self.context_page = page;
                     self.set_show_context(true);
@@ -588,6 +547,50 @@ impl Application for App {
 }
 
 impl App {
+    fn contents_sidebar(&self) -> Option<Element<'_, Action<Message>>> {
+        let condensed = self.core.is_condensed();
+        let visible = if condensed {
+            self.show_condensed_contents
+        } else {
+            self.show_contents
+        };
+        let reader = self
+            .reader
+            .as_ref()
+            .filter(|reader| visible && !reader.toc().is_empty() && self.image.is_none())?;
+        let toc = reader.toc();
+        let entries: Vec<_> = toc
+            .iter()
+            .map(|entry| (entry.depth, entry.label.as_str()))
+            .collect();
+        let chapter_href = reader.chapter_href()?;
+        let same_chapter = |index: usize| toc[index].href.split('#').next() == Some(chapter_href);
+        let active = self
+            .selected_contents
+            .filter(|&index| same_chapter(index))
+            .or_else(|| (0..toc.len()).find(|&index| same_chapter(index)));
+        let items = nav_items_from_depths(
+            &entries,
+            &self.collapsed_contents,
+            active,
+            Message::SelectContents,
+            Message::ToggleContentsBranch,
+        );
+        let tree = items
+            .into_iter()
+            .fold(NavTree::new().without_icon_placeholders(), NavTree::push);
+        Some(
+            widget::container(tree.view_with_spacing(0, 16.0).map(Action::App))
+                .width(if condensed {
+                    Length::Fill
+                } else {
+                    Length::Fixed(280.0)
+                })
+                .height(Length::Fill)
+                .into(),
+        )
+    }
+
     fn view_settings(&self) -> Element<'_, Message> {
         let Some(reader) = self.reader.as_ref() else {
             return widget::Space::new().into();

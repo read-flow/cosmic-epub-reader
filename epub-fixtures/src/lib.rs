@@ -42,7 +42,7 @@ mod tests {
     fn mimetype_is_the_first_entry_and_stored_uncompressed() {
         let mut zip = archive(bundle::bundle(&source()).unwrap());
         let mut first = zip.by_index(0).unwrap();
-        assert_eq!(first.name(), "mimetype");
+        assert_eq!(first.name().unwrap(), "mimetype");
         assert_eq!(first.compression(), CompressionMethod::Stored);
         let mut text = String::new();
         first.read_to_string(&mut text).unwrap();
@@ -52,7 +52,10 @@ mod tests {
     #[test]
     fn every_source_file_is_in_the_archive() {
         let zip = archive(bundle::bundle(&source()).unwrap());
-        let names: Vec<&str> = zip.file_names().collect();
+        let names: Vec<String> = zip
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
         for expected in [
             "META-INF/container.xml",
             "OEBPS/content.opf",
@@ -62,7 +65,7 @@ mod tests {
             "OEBPS/text/text.xhtml",
         ] {
             assert!(
-                names.contains(&expected),
+                names.iter().any(|name| name == expected),
                 "{expected} missing from {names:?}"
             );
         }
