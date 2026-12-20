@@ -23,7 +23,7 @@ The Read Flow desktop application embeds these crates. Its own EPUB viewer page 
 
 ## Feature catalogue
 
-`FEATURES.toml` lists the standalone reader's feature. Implementations carry `/// @feature: <id>` annotations. The consistency check and the BDD scenarios are not set up in this repository yet.
+`FEATURES.toml` lists the standalone reader's feature. Implementations carry `/// @feature: <id>` annotations.
 
 ## Scope
 

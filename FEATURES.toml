@@ -1,6 +1,5 @@
 # Feature catalogue for the standalone EPUB reader. The entry moved from the Read Flow
-# repository's FEATURES.toml. The consistency check and BDD scenarios for this
-# repository are not set up yet.
+# repository's FEATURES.toml.
 
 [[feature]]
 id = "reading.standalone_epub"
