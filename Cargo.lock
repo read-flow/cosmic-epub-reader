@@ -970,6 +970,7 @@ dependencies = [
  "libcosmic",
  "open",
  "rfd",
+ "rstest",
  "rust-embed",
  "sha2",
  "tempfile",

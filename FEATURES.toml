@@ -6,3 +6,13 @@
 id = "reading.standalone_epub"
 description = "Open a local EPUB in the standalone COSMIC reader and restore its reading position"
 surfaces = ["cosmic"]
+
+[[feature]]
+id = "reading.landing_page"
+description = "Show a landing page while no book is open: introduction, open and drop targets, first steps"
+surfaces = ["cosmic"]
+
+[[feature]]
+id = "reading.recent_books"
+description = "List recently opened EPUB files on the landing page and reopen one from there"
+surfaces = ["cosmic"]

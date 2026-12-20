@@ -1,5 +1,7 @@
 #[macro_use]
 mod i18n;
+mod landing;
+mod recent;
 
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -25,6 +27,7 @@ use cosmic::iced::event;
 use cosmic::iced::keyboard::Event as KeyEvent;
 use cosmic::iced::keyboard::Key;
 use cosmic::iced::keyboard::key::Named;
+use cosmic::iced::window;
 use cosmic::widget;
 use cosmic::widget::about::About;
 use cosmic::widget::menu;
@@ -38,13 +41,17 @@ use cosmic_reader_layout::render::BookImage;
 use cosmic_reader_layout::render::RenderMessage;
 use cosmic_reader_widgets::NavTree;
 use cosmic_reader_widgets::nav_items_from_depths;
+use recent::RecentBook;
 use sha2::Digest;
 use sha2::Sha256;
 
 #[derive(Clone, Debug)]
 enum Message {
     OpenFile,
+    OpenRecent(PathBuf),
+    RemoveRecent(PathBuf),
     FileSelected(Option<PathBuf>),
+    FilesDropped(Vec<PathBuf>),
     Loaded(PathBuf, Result<LoadedBook, String>),
     Reader(PageViewMessage),
     TurnPage(bool),
@@ -91,6 +98,7 @@ struct App {
     key_binds: HashMap<menu::KeyBind, MenuAction>,
     image: Option<BookImage>,
     error: Option<String>,
+    recent: Vec<RecentBook>,
 }
 
 impl App {
@@ -179,6 +187,9 @@ impl Application for App {
                 .license(env!("CARGO_PKG_LICENSE")),
             image: None,
             error: None,
+            recent: Config::new_state(App::APP_ID, 1)
+                .map(|config| recent::load(&config))
+                .unwrap_or_default(),
         };
         let title = app
             .core
@@ -356,8 +367,12 @@ impl Application for App {
             if status == event::Status::Captured {
                 return None;
             }
-            let Event::Keyboard(KeyEvent::KeyPressed { key, modifiers, .. }) = event else {
-                return None;
+            let (key, modifiers) = match event {
+                Event::Window(window::Event::FileDropped(paths)) => {
+                    return Some(Message::FilesDropped(paths));
+                }
+                Event::Keyboard(KeyEvent::KeyPressed { key, modifiers, .. }) => (key, modifiers),
+                _ => return None,
             };
             if modifiers.control()
                 && matches!(&key, Key::Character(key) if key.eq_ignore_ascii_case("o"))
@@ -398,6 +413,15 @@ impl Application for App {
             .into();
         }
 
+        let Some(reader) = &self.reader else {
+            return landing::view(
+                &self.recent,
+                self.error.as_deref(),
+                self.opening,
+                recent::now_seconds(),
+                home_dir().as_deref(),
+            );
+        };
         let mut column = widget::column::with_capacity(2)
             .width(Length::Fill)
             .height(Length::Fill);
@@ -407,23 +431,7 @@ impl Application for App {
         if self.core.is_condensed() && self.show_condensed_contents {
             return widget::Space::new().into();
         }
-        if let Some(reader) = &self.reader {
-            return column.push(reader.view().map(Message::Reader)).into();
-        }
-        if self.opening {
-            column = column.push(widget::text::body(fl!("opening-book")));
-        } else {
-            column = column
-                .push(widget::button::suggested(fl!("open-book")).on_press(Message::OpenFile));
-        }
-        widget::container(
-            column
-                .padding(cosmic::theme::spacing().space_l)
-                .width(Length::Shrink)
-                .height(Length::Shrink),
-        )
-        .center(Length::Fill)
-        .into()
+        column.push(reader.view().map(Message::Reader)).into()
     }
 
     fn update(&mut self, message: Message) -> Task<Action<Message>> {
@@ -457,6 +465,15 @@ impl Application for App {
                     Ok(book) => {
                         let reader = Reader::from_loaded(&path, book, load_position(&path));
                         let title = reader.title().to_owned();
+                        self.recent = recent::record(
+                            &self.recent,
+                            RecentBook {
+                                path: path.clone(),
+                                title: title.clone(),
+                                opened_at: recent::now_seconds(),
+                            },
+                        );
+                        save_recent(&self.recent);
                         self.collapsed_contents =
                             collapsed_branches(reader.toc().iter().map(|entry| entry.depth));
                         self.selected_contents = None;
@@ -528,6 +545,24 @@ impl Application for App {
             }
             Message::CloseImage => self.image = None,
             Message::FileSelected(None) => self.picking_file = false,
+            Message::OpenRecent(path) if !self.opening => return self.open(path),
+            Message::OpenRecent(_) => {}
+            Message::RemoveRecent(path) => {
+                self.recent = recent::remove(&self.recent, &path);
+                save_recent(&self.recent);
+            }
+            Message::FilesDropped(paths) => {
+                let mut paths = paths.into_iter();
+                let Some(first) = paths.next() else {
+                    return Task::none();
+                };
+                for extra in paths {
+                    if let Err(error) = spawn_reader(&extra) {
+                        self.report_error(fl!("error-new-window", error = error.to_string()));
+                    }
+                }
+                return self.update(Message::FileSelected(Some(first)));
+            }
             Message::OpenFile => {}
         }
         Task::none()
@@ -627,6 +662,18 @@ fn collapsed_branches(depths: impl Iterator<Item = usize> + Clone) -> HashSet<us
         .enumerate()
         .filter_map(|(index, (depth, next_depth))| (next_depth > depth).then_some(index))
         .collect()
+}
+
+fn save_recent(books: &[RecentBook]) {
+    if let Err(error) =
+        Config::new_state(App::APP_ID, 1).and_then(|config| recent::save(&config, books))
+    {
+        tracing::warn!("could not save recent books: {error}");
+    }
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
 }
 
 fn spawn_reader(path: &Path) -> std::io::Result<()> {

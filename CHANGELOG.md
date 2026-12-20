@@ -5,6 +5,12 @@ All notable changes to this repository are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- Landing page with a short introduction, a drop target and a first-steps guide, shown whenever no book is open.
+- Recent books on the landing page, most recent first. Click one to reopen it. Books whose file is gone are marked and can be removed from the list.
+- Drop an EPUB file on the window to open it.
+
 ## [0.1.2] - 2026-12-19
 
 ### Changed

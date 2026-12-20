@@ -24,6 +24,7 @@ tracing-subscriber = { workspace = true, features = ["std", "fmt", "json", "env-
 
 [dev-dependencies]
 epub-fixtures = { path = "../epub-fixtures" }
+rstest.workspace = true
 tempfile.workspace = true
 
 [package.metadata.deb]
