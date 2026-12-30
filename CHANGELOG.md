@@ -5,6 +5,10 @@ All notable changes to this repository are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Pin the reader kit to `v0.3.0`. Inline monospaced text keeps its bold and italic styling.
+
 ## [0.2.0] - 2026-12-20
 
 ### Changed

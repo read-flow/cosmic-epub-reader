@@ -23,6 +23,7 @@ use cosmic_reader_layout::pagination::last_spread;
 use cosmic_reader_layout::pagination::page_turn;
 use cosmic_reader_layout::pagination::paginate_blocks;
 use cosmic_reader_layout::render::BlockHighlight;
+use cosmic_reader_layout::render::FontSettings;
 use cosmic_reader_layout::render::RenderContext;
 use epub::EpubDocument;
 use epub::Locator;
@@ -266,7 +267,13 @@ impl Reader {
             copy_code_label: || "Copy code".into(),
             open_image_label: || "Open image".into(),
             open_link_label: || "Open link".into(),
-            family: font::Family::Serif,
+            fonts: FontSettings {
+                regular: cosmic::font::Font {
+                    family: font::Family::Serif,
+                    ..cosmic::font::Font::default()
+                },
+                mono: cosmic::font::mono(),
+            },
             max_image_height,
             image_handles: chapter.image_handles(),
             inline_image_handles: chapter.inline_image_handles(),
