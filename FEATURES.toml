@@ -15,3 +15,8 @@ surfaces = ["cosmic"]
 id = "reading.recent_books"
 description = "List recently opened EPUB files on the landing page and reopen one from there"
 surfaces = ["cosmic"]
+
+[[feature]]
+id = "reading.view_settings"
+description = "Choose the fonts, justification, page margin and text size EPUB content renders with, from the View settings pane; remembered across launches"
+surfaces = ["cosmic"]

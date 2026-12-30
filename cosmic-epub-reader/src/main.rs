@@ -685,10 +685,11 @@ impl App {
         )
     }
 
+    /// @feature: reading.view_settings
     fn view_settings(&self) -> Element<'_, Message> {
-        let Some(_reader) = self.reader.as_ref() else {
+        if self.reader.is_none() {
             return widget::Space::new().into();
-        };
+        }
         let margin_px = self.view_settings.margin.round() as u32;
         let size_px = self.view_settings.font_size.round() as u32;
         let display = widget::settings::section()

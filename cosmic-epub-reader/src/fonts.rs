@@ -80,12 +80,16 @@ fn fc_list_monospace() -> Option<Vec<String>> {
 
 #[cfg(target_os = "macos")]
 fn system_profiler_families() -> Vec<String> {
-    Command::new("system_profiler")
+    match Command::new("system_profiler")
         .arg("SPFontsDataType")
         .output()
-        .ok()
-        .map(|output| parse_system_profiler(&String::from_utf8_lossy(&output.stdout)))
-        .unwrap_or_default()
+    {
+        Ok(output) => parse_system_profiler(&String::from_utf8_lossy(&output.stdout)),
+        Err(error) => {
+            tracing::warn!("system_profiler failed to list fonts: {error}");
+            Vec::new()
+        }
+    }
 }
 
 fn load_all() -> Vec<String> {
@@ -108,6 +112,7 @@ fn load_monospace() -> Vec<String> {
     if let Some(families) = fc_list_monospace() {
         return families;
     }
+    tracing::debug!("fc-list spacing query unavailable, matching monospace names instead");
     monospace_fallback(ALL.as_slice())
 }
 
@@ -115,6 +120,8 @@ static ALL: LazyLock<Vec<String>> = LazyLock::new(load_all);
 static MONOSPACE: LazyLock<Vec<String>> = LazyLock::new(load_monospace);
 
 /// Every font family installed on the system, sorted.
+///
+/// @feature: reading.view_settings
 pub fn all_families() -> Vec<&'static str> {
     ALL.iter().map(String::as_str).collect()
 }
@@ -125,8 +132,10 @@ pub fn monospace_families() -> Vec<&'static str> {
 }
 
 /// Warms the family caches off the UI thread. Listing families shells out,
-/// which can take seconds — start it early so opening the settings pane
-/// does not block when the caches are still cold.
+/// which can take seconds on macOS. `App::init` still waits for the caches
+/// before the first window; this only lets the enumeration overlap process
+/// startup. Loading the lists in the background when the settings pane
+/// opens for the first time would remove the wait entirely.
 pub fn preload() {
     std::thread::spawn(|| {
         let _ = all_families();

@@ -14,6 +14,8 @@ use cosmic_reader_layout::render::FontSettings;
 use crate::fonts;
 
 /// What a book is rendered with, remembered across launches.
+///
+/// @feature: reading.view_settings
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewSettings {
     /// The family prose and regular spans are drawn in. `None` keeps the
@@ -143,6 +145,11 @@ mod tests {
     fn page_layout_menu_positions_round_trip(#[case] spread: DualPageMode, #[case] index: usize) {
         assert_eq!(spread_index(spread), index);
         assert_eq!(spread_from_index(index), spread);
+    }
+
+    #[test]
+    fn a_corrupted_spread_index_falls_back_to_single() {
+        assert_eq!(spread_from_index(7), DualPageMode::Off);
     }
 
     #[test]
