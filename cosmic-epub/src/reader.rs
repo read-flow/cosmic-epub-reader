@@ -260,10 +260,16 @@ impl Reader {
         true
     }
 
-    fn context(chapter: &EpubChapter, font_size: f32, max_image_height: f32) -> RenderContext<'_> {
+    fn context(
+        chapter: &EpubChapter,
+        font_size: f32,
+        content_width: f32,
+        max_image_height: f32,
+    ) -> RenderContext<'_> {
         RenderContext {
             justify_paragraphs: false,
             font_size,
+            content_width,
             copy_code_label: || "Copy code".into(),
             open_image_label: || "Open image".into(),
             open_link_label: || "Open link".into(),
@@ -302,7 +308,7 @@ impl Reader {
                 height,
                 width,
                 gap,
-                &Self::context(chapter, self.font_size, height),
+                &Self::context(chapter, self.font_size, width, height),
                 self.measurer.get_mut(),
             ));
         }
@@ -354,9 +360,12 @@ impl Reader {
         let Some(chapter) = self.chapters.get(self.chapter) else {
             return widget::text::body("This EPUB has no readable chapters.").into();
         };
+        // `PageView` overrides `content_width` per page, so the value only
+        // matters before the first area is known; use the current page width.
+        let content_width = self.dimensions().map_or(0.0, |(width, _, _)| width);
         PageView {
             blocks: chapter.blocks(),
-            context: Self::context(chapter, self.font_size, 0.0),
+            context: Self::context(chapter, self.font_size, content_width, 0.0),
             layout: self.layout.as_ref(),
             current_page: 0,
             pending_anchor: Some(self.anchor),

@@ -8,6 +8,7 @@ All notable changes to this repository are documented here. Format follows
 ### Changed
 
 - Pin the reader kit to `v0.3.0`. Inline monospaced text keeps its bold and italic styling.
+- Pin the reader kit to `v0.4.0`. Tables size their columns to their content and honour HTML width hints; oversized tables shrink to fit the page.
 
 ## [0.2.0] - 2026-12-20
 
