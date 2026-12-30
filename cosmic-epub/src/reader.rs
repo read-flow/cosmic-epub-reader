@@ -82,6 +82,9 @@ pub struct Reader {
     anchor: PageAnchor,
     font_size: f32,
     spread: DualPageMode,
+    fonts: FontSettings,
+    justify: bool,
+    margin: f32,
     layout: Option<PaginationLayout>,
     viewport: Cell<(f32, f32)>,
     page_area: Cell<(f32, f32)>,
@@ -130,6 +133,9 @@ impl Reader {
             anchor: PageAnchor::default(),
             font_size: 16.0,
             spread: DualPageMode::Auto,
+            fonts: Self::default_fonts(),
+            justify: false,
+            margin: 16.0,
             layout: None,
             viewport: Cell::default(),
             page_area: Cell::default(),
@@ -207,6 +213,33 @@ impl Reader {
         self.layout = None;
     }
 
+    pub fn fonts(&self) -> FontSettings {
+        self.fonts
+    }
+
+    pub fn set_fonts(&mut self, fonts: FontSettings) {
+        self.fonts = fonts;
+        self.layout = None;
+    }
+
+    pub fn justify(&self) -> bool {
+        self.justify
+    }
+
+    pub fn set_justify(&mut self, justify: bool) {
+        self.justify = justify;
+        self.layout = None;
+    }
+
+    pub fn margin(&self) -> f32 {
+        self.margin
+    }
+
+    pub fn set_margin(&mut self, margin: f32) {
+        self.margin = margin.clamp(0.0, 128.0);
+        self.layout = None;
+    }
+
     pub fn select_nav(&mut self, index: usize) {
         if let Some(entry) = self.toc().get(index) {
             self.open_target(&entry.href.clone());
@@ -260,26 +293,32 @@ impl Reader {
         true
     }
 
+    fn default_fonts() -> FontSettings {
+        FontSettings {
+            regular: cosmic::font::Font {
+                family: font::Family::Serif,
+                ..cosmic::font::Font::default()
+            },
+            mono: cosmic::font::mono(),
+        }
+    }
+
     fn context(
         chapter: &EpubChapter,
         font_size: f32,
         content_width: f32,
         max_image_height: f32,
+        fonts: FontSettings,
+        justify: bool,
     ) -> RenderContext<'_> {
         RenderContext {
-            justify_paragraphs: false,
+            justify_paragraphs: justify,
             font_size,
             content_width,
             copy_code_label: || "Copy code".into(),
             open_image_label: || "Open image".into(),
             open_link_label: || "Open link".into(),
-            fonts: FontSettings {
-                regular: cosmic::font::Font {
-                    family: font::Family::Serif,
-                    ..cosmic::font::Font::default()
-                },
-                mono: cosmic::font::mono(),
-            },
+            fonts,
             max_image_height,
             image_handles: chapter.image_handles(),
             inline_image_handles: chapter.inline_image_handles(),
@@ -308,7 +347,14 @@ impl Reader {
                 height,
                 width,
                 gap,
-                &Self::context(chapter, self.font_size, width, height),
+                &Self::context(
+                    chapter,
+                    self.font_size,
+                    width,
+                    height,
+                    self.fonts,
+                    self.justify,
+                ),
                 self.measurer.get_mut(),
             ));
         }
@@ -365,11 +411,18 @@ impl Reader {
         let content_width = self.dimensions().map_or(0.0, |(width, _, _)| width);
         PageView {
             blocks: chapter.blocks(),
-            context: Self::context(chapter, self.font_size, content_width, 0.0),
+            context: Self::context(
+                chapter,
+                self.font_size,
+                content_width,
+                0.0,
+                self.fonts,
+                self.justify,
+            ),
             layout: self.layout.as_ref(),
             current_page: 0,
             pending_anchor: Some(self.anchor),
-            page_margin: 16.0,
+            page_margin: self.margin,
             spread: self.spread,
             viewport_size: &self.viewport,
             page_area: &self.page_area,
@@ -486,5 +539,88 @@ mod tests {
             }
         }
         assert_eq!(visited, (0..reader.linear_chapters).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn default_fonts_are_serif_prose_and_the_system_monospace() {
+        let reader = Reader::open(showcase(), None).expect("open the showcase");
+        assert_eq!(
+            reader.fonts(),
+            FontSettings {
+                regular: cosmic::font::Font {
+                    family: font::Family::Serif,
+                    ..cosmic::font::Font::default()
+                },
+                mono: cosmic::font::mono(),
+            }
+        );
+    }
+
+    #[test]
+    fn default_view_settings_are_unjustified_with_a_16px_margin() {
+        let reader = Reader::open(showcase(), None).expect("open the showcase");
+        assert!(!reader.justify());
+        assert_eq!(reader.margin(), 16.0);
+    }
+
+    #[test]
+    fn changing_fonts_invalidates_the_layout() {
+        let mut reader = Reader::open(showcase(), None).expect("open the showcase");
+        reader.viewport.set((800.0, 600.0));
+        reader.page_area.set((600.0, 500.0));
+        assert!(reader.layout().is_some());
+        let fonts = FontSettings {
+            regular: cosmic::font::Font::with_name("DejaVu Serif"),
+            mono: cosmic::font::Font::with_name("DejaVu Sans Mono"),
+        };
+        reader.set_fonts(fonts);
+        assert_eq!(reader.fonts(), fonts);
+        assert!(reader.layout.is_none());
+    }
+
+    #[test]
+    fn changing_justification_and_margin_invalidates_the_layout() {
+        let mut reader = Reader::open(showcase(), None).expect("open the showcase");
+        reader.viewport.set((800.0, 600.0));
+        reader.page_area.set((600.0, 500.0));
+        assert!(reader.layout().is_some());
+        reader.set_justify(true);
+        assert!(reader.justify());
+        assert!(reader.layout.is_none());
+        assert!(reader.layout().is_some());
+        reader.set_margin(32.0);
+        assert_eq!(reader.margin(), 32.0);
+        assert!(reader.layout.is_none());
+    }
+
+    #[test]
+    fn margin_is_clamped_to_the_slider_range() {
+        let mut reader = Reader::open(showcase(), None).expect("open the showcase");
+        reader.set_margin(500.0);
+        assert_eq!(reader.margin(), 128.0);
+        reader.set_margin(-5.0);
+        assert_eq!(reader.margin(), 0.0);
+    }
+
+    #[test]
+    fn context_carries_the_readers_fonts_and_justification() {
+        let mut reader = Reader::open(showcase(), None).expect("open the showcase");
+        let fonts = FontSettings {
+            regular: cosmic::font::Font::with_name("DejaVu Serif"),
+            mono: cosmic::font::Font::with_name("DejaVu Sans Mono"),
+        };
+        reader.set_fonts(fonts);
+        reader.set_justify(true);
+        let chapter = current_chapter(&reader);
+        let context = Reader::context(
+            chapter,
+            reader.font_size(),
+            0.0,
+            0.0,
+            reader.fonts(),
+            reader.justify(),
+        );
+        assert_eq!(context.fonts, fonts);
+        assert!(context.justify_paragraphs);
     }
 }
