@@ -3,6 +3,7 @@ mod i18n;
 mod fonts;
 mod landing;
 mod recent;
+mod view_settings;
 
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -44,6 +45,8 @@ use cosmic_reader_widgets::nav_items_from_depths;
 use recent::RecentBook;
 use sha2::Digest;
 use sha2::Sha256;
+use view_settings::spread_from_index;
+use view_settings::spread_index;
 
 #[derive(Clone, Debug)]
 enum Message {
@@ -704,23 +707,6 @@ fn collapsed_branches(depths: impl Iterator<Item = usize> + Clone) -> HashSet<us
         .collect()
 }
 
-/// Position of a page layout in the layout menu: single, two pages, automatic.
-fn spread_index(spread: DualPageMode) -> usize {
-    match spread {
-        DualPageMode::Off => 0,
-        DualPageMode::On => 1,
-        DualPageMode::Auto => 2,
-    }
-}
-
-fn spread_from_index(index: usize) -> DualPageMode {
-    match index {
-        1 => DualPageMode::On,
-        2 => DualPageMode::Auto,
-        _ => DualPageMode::Off,
-    }
-}
-
 fn save_recent(books: &[RecentBook]) {
     if let Err(error) =
         Config::new_state(App::APP_ID, 1).and_then(|config| recent::save(&config, books))
@@ -769,15 +755,6 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-
-    #[rstest]
-    #[case::single(DualPageMode::Off, 0)]
-    #[case::two_pages(DualPageMode::On, 1)]
-    #[case::automatic(DualPageMode::Auto, 2)]
-    fn page_layout_menu_positions_round_trip(#[case] spread: DualPageMode, #[case] index: usize) {
-        assert_eq!(spread_index(spread), index);
-        assert_eq!(spread_from_index(index), spread);
-    }
 
     #[test]
     fn only_expandable_contents_entries_start_collapsed() {
