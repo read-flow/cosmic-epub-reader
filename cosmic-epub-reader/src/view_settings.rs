@@ -81,8 +81,8 @@ fn from_record(
     (regular, monospace, font_size, spread, justify, margin): ViewRecord,
 ) -> ViewSettings {
     ViewSettings {
-        regular_font: (!regular.is_empty()).then(|| regular),
-        monospace_font: (!monospace.is_empty()).then(|| monospace),
+        regular_font: (!regular.is_empty()).then_some(regular),
+        monospace_font: (!monospace.is_empty()).then_some(monospace),
         font_size: (font_size as f32).clamp(12.0, 24.0),
         spread: spread_from_index(spread as usize),
         justify,

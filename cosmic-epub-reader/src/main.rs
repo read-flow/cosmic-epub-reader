@@ -39,12 +39,15 @@ use cosmic_reader_layout::page_view::DualPageMode;
 use cosmic_reader_layout::page_view::PageViewMessage;
 use cosmic_reader_layout::pagination::BlockCut;
 use cosmic_reader_layout::render::BookImage;
+use cosmic_reader_layout::render::FontSettings;
 use cosmic_reader_layout::render::RenderMessage;
+use cosmic_reader_widgets::FontPicker;
 use cosmic_reader_widgets::NavTree;
 use cosmic_reader_widgets::nav_items_from_depths;
 use recent::RecentBook;
 use sha2::Digest;
 use sha2::Sha256;
+use view_settings::ViewSettings;
 use view_settings::spread_from_index;
 use view_settings::spread_index;
 
@@ -60,12 +63,34 @@ enum Message {
     TurnPage(bool),
     TextSize(f32),
     Spread(DualPageMode),
+    Justify(bool),
+    Margin(f32),
+    FontQuery(FontTarget, String),
+    FontOpen(FontTarget),
+    FontClose(FontTarget),
+    FontSelect(FontTarget, String),
+    FontClear(FontTarget),
     ToggleContents,
     ToggleContentsBranch(usize),
     ToggleContext(ContextPage),
     LaunchUrl(String),
     SelectContents(usize),
     CloseImage,
+}
+
+/// Which of the two reader font selectors a message is for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FontTarget {
+    General,
+    Monospace,
+}
+
+/// Text, filter and open state of one font picker.
+#[derive(Clone, Debug, Default)]
+struct PickerState {
+    value: String,
+    query: Option<String>,
+    focused: bool,
 }
 
 /// The context drawer page currently shown.
@@ -113,6 +138,11 @@ struct App {
     image: Option<BookImage>,
     error: Option<String>,
     recent: Vec<RecentBook>,
+    view_settings: ViewSettings,
+    general_fonts: Vec<&'static str>,
+    monospace_fonts: Vec<&'static str>,
+    general_picker: PickerState,
+    monospace_picker: PickerState,
 }
 
 impl App {
@@ -173,6 +203,19 @@ impl Application for App {
     }
 
     fn init(core: Core, path: Self::Flags) -> (Self, Task<Action<Message>>) {
+        let general_fonts = fonts::all_families();
+        let monospace_fonts = fonts::monospace_families();
+        let view_settings = Config::new_state(App::APP_ID, 1)
+            .map(|config| view_settings::load(&config))
+            .unwrap_or_default();
+        let general_picker = PickerState {
+            value: view_settings.regular_font.clone().unwrap_or_default(),
+            ..PickerState::default()
+        };
+        let monospace_picker = PickerState {
+            value: view_settings.monospace_font.clone().unwrap_or_default(),
+            ..PickerState::default()
+        };
         let mut app = Self {
             core,
             reader: None,
@@ -205,6 +248,11 @@ impl Application for App {
             recent: Config::new_state(App::APP_ID, 1)
                 .map(|config| recent::load(&config))
                 .unwrap_or_default(),
+            view_settings,
+            general_fonts,
+            monospace_fonts,
+            general_picker,
+            monospace_picker,
         };
         let title = app
             .core
@@ -439,7 +487,9 @@ impl Application for App {
                 self.opening = false;
                 match result {
                     Ok(book) => {
-                        let reader = Reader::from_loaded(&path, book, load_position(&path));
+                        let mut reader = Reader::from_loaded(&path, book, load_position(&path));
+                        let fonts = self.font_settings();
+                        configure_reader(&mut reader, &self.view_settings, fonts);
                         let title = reader.title().to_owned();
                         self.recent = recent::record(
                             &self.recent,
@@ -469,14 +519,54 @@ impl Application for App {
                 self.turn_page(false)
             }
             Message::TextSize(size) => {
-                if let Some(reader) = &mut self.reader {
-                    reader.set_font_size(size);
-                }
+                self.view_settings.font_size = size;
+                self.apply_view_settings();
             }
             Message::Spread(spread) => {
-                if let Some(reader) = &mut self.reader {
-                    reader.set_spread(spread);
+                self.view_settings.spread = spread;
+                self.apply_view_settings();
+            }
+            Message::Justify(enabled) => {
+                self.view_settings.justify = enabled;
+                self.apply_view_settings();
+            }
+            Message::Margin(margin) => {
+                self.view_settings.margin = margin;
+                self.apply_view_settings();
+            }
+            Message::FontQuery(target, query) => {
+                let picker = self.picker_mut(target);
+                picker.value = query.clone();
+                picker.query = Some(query);
+            }
+            Message::FontOpen(target) => {
+                let picker = self.picker_mut(target);
+                picker.focused = true;
+                picker.query = None;
+            }
+            Message::FontClose(target) => {
+                let value = self.font_selection(target).unwrap_or_default();
+                let picker = self.picker_mut(target);
+                picker.value = value;
+                picker.query = None;
+                picker.focused = false;
+            }
+            Message::FontSelect(target, name) => {
+                if let Some(family) = fonts::find_family(self.font_options(target), &name) {
+                    *self.font_selection_mut(target) = Some(family.to_string());
                 }
+                let picker = self.picker_mut(target);
+                picker.value = name;
+                picker.query = None;
+                picker.focused = false;
+                self.apply_view_settings();
+            }
+            Message::FontClear(target) => {
+                *self.font_selection_mut(target) = None;
+                let picker = self.picker_mut(target);
+                picker.value = String::new();
+                picker.query = Some(String::new());
+                self.apply_view_settings();
             }
             Message::ToggleContents => {
                 if self.core.is_condensed() {
@@ -596,21 +686,134 @@ impl App {
     }
 
     fn view_settings(&self) -> Element<'_, Message> {
-        let Some(reader) = self.reader.as_ref() else {
+        let Some(_reader) = self.reader.as_ref() else {
             return widget::Space::new().into();
         };
-        let section = widget::settings::section().title(fl!("display")).add(
-            widget::settings::item::builder(fl!("page-layout")).control(widget::dropdown(
-                vec![
-                    fl!("spread-single"),
-                    fl!("spread-two-pages"),
-                    fl!("spread-automatic"),
-                ],
-                Some(spread_index(reader.spread())),
-                |index| Message::Spread(spread_from_index(index)),
-            )),
-        );
-        widget::settings::view_column(vec![section.into()]).into()
+        let margin_px = self.view_settings.margin.round() as u32;
+        let size_px = self.view_settings.font_size.round() as u32;
+        let display = widget::settings::section()
+            .title(fl!("display"))
+            .add(
+                widget::settings::item::builder(fl!("page-layout")).control(widget::dropdown(
+                    vec![
+                        fl!("spread-single"),
+                        fl!("spread-two-pages"),
+                        fl!("spread-automatic"),
+                    ],
+                    Some(spread_index(self.view_settings.spread)),
+                    |index| Message::Spread(spread_from_index(index)),
+                )),
+            )
+            .add(
+                widget::settings::item::builder(fl!("justify-paragraphs"))
+                    .toggler(self.view_settings.justify, Message::Justify),
+            )
+            .add(
+                widget::settings::item::builder(format!("{} ({margin_px} px)", fl!("page-margin")))
+                    .control(
+                        widget::slider(0.0..=128.0, self.view_settings.margin, Message::Margin)
+                            .step(4.0_f32),
+                    ),
+            )
+            .add(
+                widget::settings::item::builder(format!("{} ({size_px} px)", fl!("text-size")))
+                    .control(
+                        widget::slider(
+                            12.0..=24.0,
+                            self.view_settings.font_size,
+                            Message::TextSize,
+                        )
+                        .step(1.0_f32),
+                    ),
+            );
+        let typography = widget::settings::section()
+            .title(fl!("typography"))
+            .add(
+                widget::settings::item::builder(fl!("font"))
+                    .control(self.font_picker(FontTarget::General)),
+            )
+            .add(
+                widget::settings::item::builder(fl!("monospace-font"))
+                    .control(self.font_picker(FontTarget::Monospace)),
+            );
+        widget::settings::view_column(vec![display.into(), typography.into()]).into()
+    }
+
+    fn font_picker(&self, target: FontTarget) -> Element<'_, Message> {
+        let (state, options, placeholder) = match target {
+            FontTarget::General => (
+                &self.general_picker,
+                self.general_fonts.as_slice(),
+                fl!("font-placeholder"),
+            ),
+            FontTarget::Monospace => (
+                &self.monospace_picker,
+                self.monospace_fonts.as_slice(),
+                fl!("monospace-font-placeholder"),
+            ),
+        };
+        let mut picker = FontPicker::new(options, placeholder, &state.value, move |query| {
+            Message::FontQuery(target, query)
+        })
+        .query(state.query.as_deref())
+        .on_select(move |name| Message::FontSelect(target, name))
+        .on_open(Message::FontOpen(target))
+        .on_close(Message::FontClose(target))
+        .on_clear(Message::FontClear(target))
+        .focused(state.focused)
+        .width(Length::Fixed(240.0));
+        if let Some(selected) = self
+            .font_selection(target)
+            .and_then(|name| fonts::find_family(self.font_options(target), &name))
+        {
+            picker = picker.selected(selected);
+        }
+        picker.view()
+    }
+
+    fn font_settings(&self) -> FontSettings {
+        self.view_settings
+            .font_settings(&self.general_fonts, &self.monospace_fonts)
+    }
+
+    fn font_options(&self, target: FontTarget) -> &[&'static str] {
+        match target {
+            FontTarget::General => &self.general_fonts,
+            FontTarget::Monospace => &self.monospace_fonts,
+        }
+    }
+
+    fn picker_mut(&mut self, target: FontTarget) -> &mut PickerState {
+        match target {
+            FontTarget::General => &mut self.general_picker,
+            FontTarget::Monospace => &mut self.monospace_picker,
+        }
+    }
+
+    fn font_selection(&self, target: FontTarget) -> Option<String> {
+        match target {
+            FontTarget::General => self.view_settings.regular_font.clone(),
+            FontTarget::Monospace => self.view_settings.monospace_font.clone(),
+        }
+    }
+
+    fn font_selection_mut(&mut self, target: FontTarget) -> &mut Option<String> {
+        match target {
+            FontTarget::General => &mut self.view_settings.regular_font,
+            FontTarget::Monospace => &mut self.view_settings.monospace_font,
+        }
+    }
+
+    fn apply_view_settings(&mut self) {
+        let fonts = self.font_settings();
+        if let Some(reader) = &mut self.reader {
+            configure_reader(reader, &self.view_settings, fonts);
+        }
+        if let Err(error) = Config::new_state(App::APP_ID, 1)
+            .and_then(|config| view_settings::save(&config, &self.view_settings))
+        {
+            tracing::warn!("could not save view settings: {error}");
+        }
     }
 
     fn turn_page(&mut self, forward: bool) {
@@ -715,6 +918,17 @@ fn save_recent(books: &[RecentBook]) {
     }
 }
 
+/// Applies the persisted view settings to a freshly loaded reader. Every
+/// setter invalidates pagination, so the book opens paginated in these
+/// settings.
+fn configure_reader(reader: &mut Reader, settings: &ViewSettings, fonts: FontSettings) {
+    reader.set_font_size(settings.font_size);
+    reader.set_spread(settings.spread);
+    reader.set_fonts(fonts);
+    reader.set_justify(settings.justify);
+    reader.set_margin(settings.margin);
+}
+
 fn home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
@@ -740,6 +954,7 @@ fn init_logging() {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     init_logging();
+    fonts::preload();
     let mut paths = std::env::args_os().skip(1).map(PathBuf::from);
     let path = paths.next();
     for additional in paths {
@@ -752,8 +967,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
-    use rstest::rstest;
-
     use super::*;
 
     #[test]

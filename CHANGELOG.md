@@ -5,6 +5,10 @@ All notable changes to this repository are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- View settings pane: choose the general and monospaced fonts used to render EPUB content, justify paragraphs, and adjust the page margin and text size. All view settings, including the page layout, are remembered across launches.
+
 ### Changed
 
 - Pin the reader kit to `v0.3.0`. Inline monospaced text keeps its bold and italic styling.
